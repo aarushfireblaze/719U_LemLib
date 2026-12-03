@@ -3,50 +3,50 @@
 #include <atomic>
 #include "main.h"
 #include "robot_config.hpp"
-#include "cup_predictor.hpp"
 
-// Claw piston solenoid on 3-wire port A. false = retracted, true = extended.
-inline pros::adi::DigitalOut claw('A', false);
-// Last value sent to the piston; shared by autonomous, driver control and the auto-clamp task.
-inline std::atomic<bool> clawExtended{false};
-
-inline void setClaw(bool extended) {
-    clawExtended = extended;
-    claw.set_value(extended);
+namespace clawControl {
+enum class Command { None, Stop, OpenHeld, CloseHeld, CloseTimed };
+inline std::atomic<Command> pending{Command::None};
 }
-// Assumes extended = open. If the claw does the opposite, swap true/false in these two.
-inline void openClaw() { setClaw(true); }
-inline void closeClaw() { setClaw(false); }
 
-// ---- Auto-clamp: distance sensor closes the claw when a cup comes within range ----
-inline pros::Distance clawDistance(config::clawDistancePort);
-inline std::atomic<bool> autoClampOn{false};
+inline void setClawManual(bool opening, bool closing) {
+    using clawControl::Command;
+    if (opening == closing) clawControl::pending = Command::Stop;
+    else clawControl::pending = opening ? Command::OpenHeld : Command::CloseHeld;
+}
+inline void openClaw() { clawControl::pending = clawControl::Command::OpenHeld; }
+inline void closeClaw() { clawControl::pending = clawControl::Command::Stop; }
+inline void closeClawSpin() { clawControl::pending = clawControl::Command::CloseTimed; }
 
-// Turn the auto-clamp on or off at any time. Off = the task ignores the sensor.
-inline void setAutoClamp(bool on) { autoClampOn = on; }
-
-// Starts the background task once (call from initialize()). It never blocks other code.
-inline void startAutoClamp() {
+inline void startClawControl() {
     static pros::Task task([] {
-        CupPredictor cup{config::autoClampLookaheadMs};
-        // Armed only after no cup is in range, so after the claw opens on a cup it is
-        // still touching (scoring), it won't grab that same cup again.
-        bool armed = false;
-        int lastMm = -1;
-        std::uint32_t lastNewMs = 0;
+        using clawControl::Command;
+        pros::Motor motor(config::clawMotorPort);
+        motor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
+        motor.brake();
+        auto active = Command::Stop;
+        std::uint32_t started = 0;
         while (true) {
-            const int mm = clawDistance.get_distance(); // 9999 = nothing seen, PROS_ERR = unplugged
-            const std::uint32_t now = pros::millis();
-            if (mm <= 0 || mm > 2000) { cup.reset(); lastMm = -1; } // nothing in view
-            else if (mm != lastMm) { cup.update(mm, now); lastMm = mm; lastNewMs = now; } // new reading
-            else if (now - lastNewMs > 100) cup.stop(); // no change for 3 readings: cup at rest
-
-            if (!cup.willBeWithin(config::autoClampRangeMm)) armed = true;
-            else if (autoClampOn && armed && clawExtended) { // claw open + cup arriving
-                closeClaw();
-                armed = false;
+            auto requested = clawControl::pending.exchange(Command::None);
+            const auto now = pros::millis();
+            if (pros::competition::is_disabled()) {
+                requested = Command::Stop;
+            } else if (requested == Command::None &&
+                       active == Command::CloseTimed && now - started >= config::clawCloseSpinMs) {
+                requested = Command::Stop;
             }
-            pros::delay(10); // poll faster than the sensor so new readings are seen quickly
+
+            if (requested != Command::None && requested != active) {
+                active = requested;
+                started = now;
+                if (active == Command::Stop) {
+                    motor.brake();
+                } else {
+                    const bool opening = active == Command::OpenHeld;
+                    motor.move(opening ? -config::clawPower : config::clawPower);
+                }
+            }
+            pros::delay(10);
         }
     });
 }

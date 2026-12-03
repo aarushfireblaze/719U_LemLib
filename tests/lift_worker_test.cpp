@@ -9,8 +9,8 @@ void tick() {
     assert(false);
 }
 int main(int argc, char** argv) {
-    auto& a = pros::motors[20];
-    auto& b = pros::motors[5];
+    auto& a = pros::motors[8];
+    auto& b = pros::motors[11];
     const int variant = argc > 1 ? std::atoi(argv[1]) : 2;
     a.gearing = b.gearing = static_cast<pros::v5::MotorGears>(variant);
     lift.Initialize();
@@ -19,7 +19,7 @@ int main(int argc, char** argv) {
         assert(lift.Faulted.load() && a.moves == 0 && b.moves == 0);
         return 0;
     }
-    assert(a.port == 20 && b.port == -5);
+    assert(a.port == 8 && b.port == -11);
     assert(a.brakeMode == pros::E_MOTOR_BRAKE_HOLD && b.brakeMode == a.brakeMode);
     lift.Initialize();
     assert(a.zeroes == 1 && b.zeroes == 1);
@@ -81,7 +81,7 @@ int main(int argc, char** argv) {
     b.position = 100; lift.LiftUp(); tick();
     assert(a.moves == beforeFault); // Fault remains latched after readings recover.
     a.position = b.position = 901; tick();
-    assert(lift.LiftPos.load() == 901 && lift.Motor20Pos.load() == 901);
+    assert(lift.LiftPos.load() == 901 && lift.LeftMotorPos.load() == 901);
     b.position = std::numeric_limits<double>::infinity(); tick();
     assert(lift.LiftPos.load() == 901);
 }

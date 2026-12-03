@@ -18,7 +18,7 @@ and arcade control APIs directly.
 
 The existing values are retained as starting values, not verified robot measurements:
 
-- Left motors: **1, -2**. Right motors: **9, -10**. Negative ports reverse motors.
+- Left motors: **-1, 2**. Right motors: **9, -10**. Negative ports reverse motors.
   Change the lists in `robot_config.hpp`; you can add/remove motors there.
   Every motor must move its side forward with positive power. Smart ports are 1–21;
   do not assign the same physical port to multiple devices.
@@ -26,11 +26,9 @@ The existing values are retained as starting values, not verified robot measurem
   **10-inch** track width. Wheel RPM = cartridge RPM × driving gear teeth / driven
   gear teeth; use 600 for direct drive with blue cartridges. Measure track width
   between the centers of the left and right wheels.
-- IMU: port **20** reserved for future installation, currently disabled with
-  `imuInstalled = false`. Set it to `true` after installing the IMU; startup skips
-  IMU calibration and odometry ignores the IMU until then.
-  Forward/backward tracking wheel: reversed rotation sensor on
-  port **8**, new **2.75-inch** wheel, offset **0 inches**. Set the measured offset:
+- IMU: port **17**, enabled with `imuInstalled = true`.
+- Forward/backward tracking wheel: rotation sensor on
+  port **16**, **2-inch** wheel, offset **0 inches**. Set the measured offset:
   positive to the right of the robot's tracking center, negative to the left.
   A forward roll should increase this wheel's measured distance.
 - No horizontal tracking wheel is configured. LemLib fills the unused second

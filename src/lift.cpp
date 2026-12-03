@@ -18,14 +18,14 @@ int maximumRpm(pros::v5::MotorGears gearing) {
 void Lift::Initialize() {
     if (task != nullptr) return; // Never re-zero on an autonomous/driver transition.
     bool ready = true;
-    for (auto* motor : {&motor20, &motor5}) {
+    for (auto* motor : {&leftMotor, &rightMotor}) {
         if (motor->set_encoder_units(pros::E_MOTOR_ENCODER_DEGREES) != 1) ready = false;
         if (motor->set_brake_mode(pros::E_MOTOR_BRAKE_HOLD) != 1) ready = false;
         if (motor->tare_position() != 1) ready = false;
     }
-    rpm20 = maximumRpm(motor20.get_gearing());
-    rpm5 = maximumRpm(motor5.get_gearing());
-    Faulted.store(!ready || rpm20 == 0 || rpm5 == 0);
+    leftRpm = maximumRpm(leftMotor.get_gearing());
+    rightRpm = maximumRpm(rightMotor.get_gearing());
+    Faulted.store(!ready || leftRpm == 0 || rightRpm == 0);
     Hold();
     task = new pros::Task([this] { Run(); });
 }
@@ -40,18 +40,18 @@ void Lift::LiftDownFor(int ms) { stopAt.store(pros::millis() + ms); command.stor
 
 void Lift::Hold() {
     if (holding) return; // Preserve the captured hold target while stationary.
-    const auto first = motor20.brake();
-    const auto second = motor5.brake();
+    const auto first = leftMotor.brake();
+    const auto second = rightMotor.brake();
     holding = first == 1 && second == 1;
     if (!holding) Faulted.store(true); // Retry braking next tick if communication failed.
 }
 
 void Lift::Run() {
     while (true) {
-        const double first = motor20.get_position();
-        const double second = motor5.get_position();
-        Motor20Pos.store(first);
-        Motor5Pos.store(second);
+        const double first = leftMotor.get_position();
+        const double second = rightMotor.get_position();
+        LeftMotorPos.store(first);
+        RightMotorPos.store(second);
         if (std::isfinite(first) && std::isfinite(second))
             LiftPos.store(lift_feedback::position(first, second));
         EncoderMismatch.store(lift_feedback::mismatched(first, second));
@@ -73,8 +73,8 @@ void Lift::Run() {
         } else {
             holding = false;
             // Lowering runs at 60% of max speed; raising stays at full speed.
-            const auto a = motor20.move_velocity(up ? rpm20 : -rpm20 * 60 / 100);
-            const auto b = motor5.move_velocity(up ? rpm5 : -rpm5 * 60 / 100);
+            const auto a = leftMotor.move_velocity(up ? leftRpm : -leftRpm * 60 / 100);
+            const auto b = rightMotor.move_velocity(up ? rightRpm : -rightRpm * 60 / 100);
             if (a != 1 || b != 1) {
                 Faulted.store(true);
                 Hold();

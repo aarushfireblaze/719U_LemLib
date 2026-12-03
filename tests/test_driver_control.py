@@ -16,7 +16,7 @@ inline constexpr int samples[][2] = {{0, 0}, {127, -127}, {-127, 127}, {42, -23}
 namespace pros {
 enum { E_CONTROLLER_MASTER, E_CONTROLLER_ANALOG_LEFT_Y, E_CONTROLLER_ANALOG_RIGHT_X,
        E_MOTOR_BRAKE_COAST, E_CONTROLLER_DIGITAL_RIGHT, E_CONTROLLER_DIGITAL_DOWN,
-       E_CONTROLLER_DIGITAL_Y };
+       E_CONTROLLER_DIGITAL_Y, E_CONTROLLER_DIGITAL_B };
 namespace lcd {
 inline void set_text(int, const char*) {}
 template<class... Args> void print(int, const char*, Args...) {}
@@ -27,11 +27,9 @@ struct Controller {
         assert(axis == E_CONTROLLER_ANALOG_LEFT_Y || axis == E_CONTROLLER_ANALOG_RIGHT_X);
         return samples[iteration][axis == E_CONTROLLER_ANALOG_RIGHT_X];
     }
-    bool get_digital_new_press(int button) {
-        assert(button == E_CONTROLLER_DIGITAL_Y);
-        return iteration == 1 || iteration == 2;
-    }
     bool get_digital(int button) {
+        if (button == E_CONTROLLER_DIGITAL_Y) return iteration == 1 || iteration == 2;
+        if (button == E_CONTROLLER_DIGITAL_B) return iteration == 2 || iteration == 3;
         return button == E_CONTROLLER_DIGITAL_RIGHT ? (iteration == 1 || iteration == 3)
                                                 : (iteration == 2 || iteration == 3);
     }
@@ -75,16 +73,13 @@ inline TestLift lift;
     (temp / 'claw.hpp').write_text(r'''
 #pragma once
 #include <vector>
-struct TestClaw {
-    std::vector<bool> values;
-    void set_value(bool value) { values.push_back(value); }
-};
-inline TestClaw claw;
-struct FakeFlag { bool v = false; FakeFlag& operator=(bool b) { v = b; return *this; } bool load() const { return v; } };
-inline FakeFlag clawExtended;
-inline void setClaw(bool extended) { clawExtended = extended; claw.set_value(extended); }
-inline bool autoClampOn = true;
-inline void setAutoClamp(bool on) { autoClampOn = on; }
+inline std::vector<bool> clawOpening, clawClosing;
+inline void setClawManual(bool opening, bool closing) {
+    clawOpening.push_back(opening);
+    clawClosing.push_back(closing);
+}
+inline bool clawStopped = false;
+inline void closeClaw() { clawStopped = true; }
 ''')
     (temp / 'test.cpp').write_text(r'''
 #include "drivetrain.hpp"
@@ -94,9 +89,10 @@ void opcontrol();
 int main() {
     try { opcontrol(); } catch (const Finished&) {}
     assert(chassis.calls == 4);
-    assert(autoClampOn); // TESTING: driver mode turns auto-clamp on.
+    assert(clawStopped); // Driver mode clears any autonomous claw command on entry.
     assert(lift.up == 1 && lift.down == 1 && lift.stop == 3);
-    assert((claw.values == std::vector<bool>{true, false})); // Y toggles.
+    assert((clawOpening == std::vector<bool>{false, true, true, false}));
+    assert((clawClosing == std::vector<bool>{false, false, true, true}));
 }
 ''')
     compiler = shutil.which('c++')
@@ -107,4 +103,4 @@ int main() {
                     str(root / 'src/driver_control.cpp'), str(temp / 'test.cpp'),
                     '-o', str(executable)], check=True)
     subprocess.run([str(executable)], check=True)
-print('PASS: drivetrain inputs, right/down arrow holds, Y claw toggle, both/neither stop, coast, cancellation and 10 ms loop')
+print('PASS: drivetrain inputs, right/down arrow holds, Y/B claw inputs, both/neither stop, coast, cancellation and 10 ms loop')

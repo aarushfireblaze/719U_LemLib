@@ -31,3 +31,7 @@ lemlib::ExpoDriveCurve steerCurve(config::joystickDeadband, config::minimumDrive
 
 lemlib::Chassis chassis(drivetrain, tuning::linearController, tuning::angularController, sensors,
                        &throttleCurve, &steerCurve);
+
+double getImuHeading() {
+    return imu.get_heading();
+}
