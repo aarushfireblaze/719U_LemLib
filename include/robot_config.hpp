@@ -26,7 +26,7 @@ inline constexpr float verticalWheelOffset = 0; // inches; right of tracking cen
 // Motorized claw.
 inline constexpr std::int8_t clawMotorPort = 5;
 inline constexpr int clawPower = 127;
-inline constexpr std::uint32_t clawCloseSpinMs = 800;
+inline constexpr std::uint32_t clawCloseSpinMs = 1500; // closeClawSpin() length
 
 inline constexpr float joystickDeadband = 3; // out of 127
 inline constexpr float minimumDriveOutput = 10; // out of 127; tune for your drivetrain

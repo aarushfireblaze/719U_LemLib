@@ -34,6 +34,8 @@ struct Controller {
                                                 : (iteration == 2 || iteration == 3);
     }
 };
+// Fake clock: 10 ms per loop, starting away from 0.
+inline unsigned millis() { return 1000 + iteration * 10; }
 inline void delay(int ms) {
     assert(ms == 10);
     if (++iteration == 4) throw Finished{};
@@ -91,7 +93,8 @@ int main() {
     assert(chassis.calls == 4);
     assert(clawStopped); // Driver mode clears any autonomous claw command on entry.
     assert(lift.up == 1 && lift.down == 1 && lift.stop == 3);
-    assert((clawOpening == std::vector<bool>{false, true, true, false}));
+    // Y is released on loop 3 but still counts as held: inside the release tolerance.
+    assert((clawOpening == std::vector<bool>{false, true, true, true}));
     assert((clawClosing == std::vector<bool>{false, false, true, true}));
 }
 ''')
@@ -103,4 +106,4 @@ int main() {
                     str(root / 'src/driver_control.cpp'), str(temp / 'test.cpp'),
                     '-o', str(executable)], check=True)
     subprocess.run([str(executable)], check=True)
-print('PASS: drivetrain inputs, right/down arrow holds, Y/B claw inputs, both/neither stop, coast, cancellation and 10 ms loop')
+print('PASS: drivetrain inputs, right/down arrow holds, Y/B claw inputs with release tolerance, both/neither stop, coast, cancellation and 10 ms loop')

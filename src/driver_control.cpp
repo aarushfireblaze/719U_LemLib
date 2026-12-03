@@ -1,7 +1,21 @@
+#include <cstdint>
 #include "main.h"
 #include "drivetrain.hpp"
 #include "lift.hpp"
 #include "claw.hpp"
+
+namespace {
+// A claw button counts as released only after it has been up for this long. Easing off the
+// button for a moment (a quick blip) no longer stops or opens the claw.
+constexpr std::uint32_t clawReleaseMs = 150; // TUNE: raise for more tolerance, lower for snappier release
+
+// Pressed now, or released less than clawReleaseMs ago.
+bool heldWithTolerance(bool pressed, std::uint32_t& lastPressed) {
+    const auto now = pros::millis();
+    if (pressed) lastPressed = now;
+    return lastPressed != 0 && now - lastPressed < clawReleaseMs;
+}
+} // namespace
 
 void opcontrol() {
     pros::lcd::set_text(6, "Mode: DRIVER starting");
@@ -25,8 +39,9 @@ void opcontrol() {
         if (up == down) lift.LiftStop(); // Both held or both released: hold.
         else if (up) lift.LiftUp();
         else lift.LiftDown();
-        setClawManual(controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y),
-                      controller.get_digital(pros::E_CONTROLLER_DIGITAL_B));
+        static std::uint32_t openPressedAt = 0, closePressedAt = 0;
+        setClawManual(heldWithTolerance(controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y), openPressedAt),
+                      heldWithTolerance(controller.get_digital(pros::E_CONTROLLER_DIGITAL_B), closePressedAt));
         pros::delay(10);
     }
 }
