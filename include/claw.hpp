@@ -17,6 +17,8 @@ inline void setClawManual(bool opening, bool closing) {
 inline void openClaw() { clawControl::pending = clawControl::Command::OpenHeld; }
 inline void closeClaw() { clawControl::pending = clawControl::Command::Stop; }
 inline void closeClawSpin() { clawControl::pending = clawControl::Command::CloseTimed; }
+// Spins the claw closed (+clawPower) until another claw command, e.g. closeClaw() to stop.
+inline void spinClawClosed() { clawControl::pending = clawControl::Command::CloseHeld; }
 
 inline void startClawControl() {
     static pros::Task task([] {
